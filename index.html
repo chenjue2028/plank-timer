@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="平板支撑" />
+  <title>平板支撑计时助手 💪</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --primary: #4F8EF7;
+      --primary-dark: #2563EB;
+      --success: #22C55E;
+      --success-dark: #16A34A;
+      --danger: #EF4444;
+      --warning: #F59E0B;
+      --bg: #F0F4FF;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #94A3B8;
+      --border: #E2E8F0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom, 20px);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #4F8EF7 0%, #7C3AED 100%);
+      color: white;
+      padding: 20px 20px 24px;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(79,142,247,.35);
+    }
+    .header h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+    .header p  { font-size: 13px; opacity: .85; margin-top: 4px; }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 82px;
+      z-index: 99;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* ── Pages ── */
+    .page { display: none; padding: 16px; }
+    .page.active { display: block; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 14px;
+    }
+
+    /* ── Timer Display ── */
+    .timer-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .timer-ring {
+      width: 200px;
+      height: 200px;
+      position: relative;
+      margin: 10px auto;
+    }
+    .timer-ring svg {
+      width: 200px;
+      height: 200px;
+      transform: rotate(-90deg);
+    }
+    .timer-ring circle.bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 10;
+    }
+    .timer-ring circle.progress {
+      fill: none;
+      stroke: url(#timerGrad);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 565.48;
+      stroke-dashoffset: 565.48;
+      transition: stroke-dashoffset .25s linear;
+    }
+    .timer-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .timer-time {
+      font-size: 48px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      letter-spacing: -1px;
+    }
+    .timer-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── Status Badge ── */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 6px 0 16px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      border: 2px solid transparent;
+      user-select: none;
+    }
+    .status-badge.pending {
+      background: #FEF3C7;
+      color: #92400E;
+      border-color: #FCD34D;
+    }
+    .status-badge.done {
+      background: #D1FAE5;
+      color: #065F46;
+      border-color: #6EE7B7;
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 4px;
+    }
+    .btn {
+      flex: 1;
+      max-width: 160px;
+      padding: 14px 0;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.12);
+    }
+    .btn:active { transform: scale(.96); }
+    .btn-start  { background: linear-gradient(135deg,#22C55E,#16A34A); color:#fff; }
+    .btn-stop   { background: linear-gradient(135deg,#EF4444,#DC2626); color:#fff; }
+    .btn-reset  { background: linear-gradient(135deg,#94A3B8,#64748B); color:#fff; }
+    .btn-save   { background: linear-gradient(135deg,#4F8EF7,#2563EB); color:#fff; }
+    .btn-save:disabled { opacity: .45; pointer-events: none; }
+
+    /* ── Today Stats ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .stat-box {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 14px 8px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── Session List ── */
+    .session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .session-item:last-child { border-bottom: none; }
+    .session-left { display: flex; align-items: center; gap: 10px; }
+    .session-icon { font-size: 20px; }
+    .session-info {}
+    .session-time { font-size: 15px; font-weight: 700; }
+    .session-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .session-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 10px;
+    }
+    .session-badge.done    { background:#D1FAE5; color:#065F46; }
+    .session-badge.pending { background:#FEF3C7; color:#92400E; }
+
+    /* ── History Page ── */
+    .history-filter {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .filter-chip {
+      flex-shrink: 0;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .filter-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .day-group { margin-bottom: 16px; }
+    .day-header {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 8px;
+      padding: 6px 12px;
+      background: #EFF6FF;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .day-header .day-total {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    /* ── Progress Page ── */
+    .progress-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .prog-box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px 12px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,.06);
+    }
+    .prog-val {
+      font-size: 26px;
+      font-weight: 800;
+      background: linear-gradient(135deg,#4F8EF7,#7C3AED);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .prog-lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Bar Chart */
+    .chart-wrap { overflow-x: auto; padding-bottom: 8px; }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 120px;
+      min-width: max-content;
+    }
+    .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 36px; }
+    .bar {
+      width: 28px;
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(180deg,#4F8EF7,#7C3AED);
+      min-height: 4px;
+      transition: height .4s ease;
+      position: relative;
+    }
+    .bar.best { background: linear-gradient(180deg,#F59E0B,#EF4444); }
+    .bar-val  { font-size: 10px; font-weight: 700; color: var(--primary); }
+    .bar-date { font-size: 10px; color: var(--muted); text-align: center; }
+
+    /* Personal Best streak */
+    .milestone-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .milestone-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border-radius: 12px;
+    }
+    .milestone-icon { font-size: 24px; }
+    .milestone-info { flex: 1; }
+    .milestone-name { font-size: 14px; font-weight: 700; }
+    .milestone-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .milestone-check { font-size: 20px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1E293B;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 9999;
+      opacity: 0;
+      transition: all .3s;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* Motivate banner */
+    .motivate {
+      background: linear-gradient(135deg,#4F8EF7,#7C3AED);
+      color: white;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .motivate-icon { font-size: 32px; }
+    .motivate-text { flex: 1; }
+    .motivate-text h3 { font-size: 15px; font-weight: 700; }
+    .motivate-text p  { font-size: 12px; opacity: .85; margin-top: 3px; }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 4px;
+      opacity: .6;
+    }
+    .delete-btn:active { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>💪 平板支撑计时助手</h1>
+  <p id="headerDate">正在加载日期…</p>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('timer')">⏱️ 计时</button>
+  <button class="tab-btn" onclick="switchTab('history')">📋 记录</button>
+  <button class="tab-btn" onclick="switchTab('progress')">📈 进步</button>
+</div>
+
+<!-- ═══════════════ TAB: TIMER ═══════════════ -->
+<div class="page active" id="page-timer">
+
+  <!-- Motivate Banner -->
+  <div class="motivate" id="motivateBanner">
+    <div class="motivate-icon">🔥</div>
+    <div class="motivate-text">
+      <h3 id="motivateTitle">准备好了吗？</h3>
+      <p id="motivateDesc">开始你今天的平板支撑训练吧！</p>
+    </div>
+  </div>
+
+  <!-- Timer Card -->
+  <div class="card">
+    <div class="card-title">⏱️ 本次计时</div>
+    <div class="timer-wrap">
+      <div class="timer-ring">
+        <svg viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4F8EF7"/>
+              <stop offset="100%" stop-color="#7C3AED"/>
+            </linearGradient>
+          </defs>
+          <circle class="bg" cx="100" cy="100" r="90"/>
+          <circle class="progress" id="progressCircle" cx="100" cy="100" r="90"/>
+        </svg>
+        <div class="timer-text">
+          <div class="timer-time" id="timerDisplay">00:00</div>
+          <div class="timer-label" id="timerLabel">点击开始</div>
+        </div>
+      </div>
+
+      <div class="status-row">
+        <div class="status-badge pending" id="statusBadge" onclick="toggleStatus()">
+          <span id="statusIcon">⏳</span>
+          <span id="statusText">未完成</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-start" id="btnStart" onclick="startTimer()">▶ 开始</button>
+        <button class="btn btn-stop"  id="btnStop"  onclick="stopTimer()" style="display:none">⏸ 暂停</button>
+        <button class="btn btn-reset" onclick="resetTimer()">↺ 重置</button>
+      </div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn btn-save" id="btnSave" onclick="saveRecord()" disabled>💾 保存记录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today Stats -->
+  <div class="card">
+    <div class="card-title">📊 今日统计</div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="statCount">0</div>
+        <div class="stat-lbl">今日次数</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statBest">0s</div>
+        <div class="stat-lbl">今日最佳</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statTotal">0s</div>
+        <div class="stat-lbl">今日总计</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today Sessions -->
+  <div class="card">
+    <div class="card-title">🗓️ 今日训练记录</div>
+    <div id="todaySessions">
+      <div class="empty-state">
+        <div class="icon">🏃</div>
+        <p>还没有记录，开始第一次训练吧！</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ TAB: HISTORY ═══════════════ -->
+<div class="page" id="page-history">
+  <div class="history-filter">
+    <button class="filter-chip active" onclick="filterHistory('all',this)">全部</button>
+    <button class="filter-chip" onclick="filterHistory('done',this)">✅ 已完成</button>
+    <button class="filter-chip" onclick="filterHistory('pending',this)">⏳ 未完成</button>
+    <button class="filter-chip" onclick="filterHistory('week',this)">近7天</button>
+  </div>
+  <div id="historyList"></div>
+</div>
+
+<!-- ═══════════════ TAB: PROGRESS ═══════════════ -->
+<div class="page" id="page-progress">
+
+  <div class="progress-summary">
+    <div class="prog-box">
+      <div class="prog-val" id="pgTotal">0</div>
+      <div class="prog-lbl">总训练次数</div>
+    </div>
+    <div class="prog-box">
+      <div class="prog-val" id="pgBest">0s</div>
+      <div class="prog-lbl">历史最佳</div>
+    </div>
+    <div class="prog-box">
+      <div class="prog-val" id="pgDays">0</div>
+      <div class="prog-lbl">坚持天数</div>
+    </div>
+    <div class="prog-box">
+      <div class="prog-val" id="pgStreak">0</div>
+      <div class="prog-lbl">连续打卡</div>
+    </div>
+  </div>
+
+  <!-- 柱状图 -->
+  <div class="card">
+    <div class="card-title">📊 最近14天最佳成绩（秒）</div>
+    <div class="chart-wrap">
+      <div class="bar-chart" id="barChart">
+        <div class="empty-state" style="padding:20px;min-width:100%">
+          <div class="icon">📊</div>
+          <p>暂无数据</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Milestones -->
+  <div class="card">
+    <div class="card-title">🏆 成就里程碑</div>
+    <div class="milestone-wrap" id="milestones"></div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let timerInterval = null;
+let elapsed = 0;          // seconds
+let isRunning = false;
+let currentStatus = 'pending';  // 'pending' | 'done'
+let saved = false;
+let currentFilter = 'all';
+
+const STORAGE_KEY = 'plank_records_v1';
+
+// ═══════════════════════════════════════════════
+//  DATA HELPERS
+// ═══════════════════════════════════════════════
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e) { return []; }
+}
+
+function saveRecords(records) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function todayStr() {
+  return new Date().toLocaleDateString('zh-CN', {year:'numeric',month:'2-digit',day:'2-digit'})
+    .replace(/\//g,'-');
+}
+
+function fmtTime(sec) {
+  const m = Math.floor(sec/60), s = sec%60;
+  return m > 0 ? `${m}分${s.toString().padStart(2,'0')}秒` : `${s}秒`;
+}
+
+function fmtClock(sec) {
+  const m = Math.floor(sec/60), s = sec%60;
+  return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+}
+
+// ═══════════════════════════════════════════════
+//  TIMER LOGIC
+// ═══════════════════════════════════════════════
+function startTimer() {
+  if (isRunning) return;
+  isRunning = true;
+  saved = false;
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnStop').style.display  = '';
+  document.getElementById('btnSave').disabled = false;
+  document.getElementById('timerLabel').textContent = '加油！坚持住 💪';
+
+  timerInterval = setInterval(() => {
+    elapsed++;
+    updateTimerDisplay();
+  }, 1000);
+}
+
+function stopTimer() {
+  if (!isRunning) return;
+  isRunning = false;
+  clearInterval(timerInterval);
+  document.getElementById('btnStart').style.display = '';
+  document.getElementById('btnStop').style.display  = 'none';
+  document.getElementById('timerLabel').textContent = '已暂停';
+  document.getElementById('btnSave').disabled = elapsed === 0;
+}
+
+function resetTimer() {
+  stopTimer();
+  elapsed = 0;
+  currentStatus = 'pending';
+  saved = false;
+  updateTimerDisplay();
+  updateStatusBadge();
+  document.getElementById('timerLabel').textContent = '点击开始';
+  document.getElementById('btnSave').disabled = true;
+  updateProgressRing(0, 180);
+}
+
+function updateTimerDisplay() {
+  document.getElementById('timerDisplay').textContent = fmtClock(elapsed);
+  // ring: max reference 3 min (180s)
+  updateProgressRing(elapsed, 180);
+}
+
+function updateProgressRing(current, max) {
+  const circumference = 2 * Math.PI * 90; // 565.48
+  const pct = Math.min(current / max, 1);
+  const offset = circumference * (1 - pct);
+  document.getElementById('progressCircle').style.strokeDashoffset = offset;
+}
+
+// ═══════════════════════════════════════════════
+//  STATUS TOGGLE
+// ═══════════════════════════════════════════════
+function toggleStatus() {
+  currentStatus = currentStatus === 'pending' ? 'done' : 'pending';
+  updateStatusBadge();
+}
+
+function updateStatusBadge() {
+  const badge = document.getElementById('statusBadge');
+  if (currentStatus === 'done') {
+    badge.className = 'status-badge done';
+    document.getElementById('statusIcon').textContent = '✅';
+    document.getElementById('statusText').textContent = '已完成';
+  } else {
+    badge.className = 'status-badge pending';
+    document.getElementById('statusIcon').textContent = '⏳';
+    document.getElementById('statusText').textContent = '未完成';
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  SAVE RECORD
+// ═══════════════════════════════════════════════
+function saveRecord() {
+  if (elapsed === 0) { showToast('❌ 还没开始计时哦！'); return; }
+  if (isRunning) stopTimer();
+
+  const records = loadRecords();
+  const now = new Date();
+  const record = {
+    id: Date.now(),
+    date: todayStr(),
+    datetime: now.toLocaleString('zh-CN'),
+    seconds: elapsed,
+    status: currentStatus,
+  };
+  records.unshift(record);
+  saveRecords(records);
+
+  saved = true;
+  document.getElementById('btnSave').disabled = true;
+  showToast(currentStatus === 'done' ? `✅ 已保存！本次 ${fmtTime(elapsed)}，棒棒的！` : `💾 已保存 ${fmtTime(elapsed)}`);
+
+  refreshTodayStats();
+  refreshMotivate();
+
+  // auto reset after save
+  setTimeout(() => resetTimer(), 1200);
+}
+
+// ═══════════════════════════════════════════════
+//  TODAY STATS
+// ═══════════════════════════════════════════════
+function refreshTodayStats() {
+  const records = loadRecords().filter(r => r.date === todayStr());
+  const count = records.length;
+  const best  = records.length ? Math.max(...records.map(r=>r.seconds)) : 0;
+  const total = records.reduce((a,r)=>a+r.seconds, 0);
+
+  document.getElementById('statCount').textContent = count;
+  document.getElementById('statBest').textContent  = fmtTime(best);
+  document.getElementById('statTotal').textContent = fmtTime(total);
+
+  // today sessions list
+  const el = document.getElementById('todaySessions');
+  if (!records.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">🏃</div><p>还没有记录，开始第一次训练吧！</p></div>`;
+    return;
+  }
+  el.innerHTML = records.map((r,i) => `
+    <div class="session-item" id="si_${r.id}">
+      <div class="session-left">
+        <span class="session-icon">${r.status==='done'?'🏆':'💧'}</span>
+        <div class="session-info">
+          <div class="session-time">${fmtTime(r.seconds)}</div>
+          <div class="session-meta">${r.datetime}${r.seconds===best&&count>1?' 🌟 今日最佳':''}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="session-badge ${r.status}">${r.status==='done'?'✅ 完成':'⏳ 未完成'}</span>
+        <button class="delete-btn" onclick="deleteRecord(${r.id})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  DELETE
+// ═══════════════════════════════════════════════
+function deleteRecord(id) {
+  const records = loadRecords().filter(r=>r.id!==id);
+  saveRecords(records);
+  refreshTodayStats();
+  renderHistory();
+  renderProgress();
+  showToast('🗑 已删除');
+}
+
+// ═══════════════════════════════════════════════
+//  MOTIVATE BANNER
+// ═══════════════════════════════════════════════
+function refreshMotivate() {
+  const all    = loadRecords();
+  const today  = all.filter(r=>r.date===todayStr());
+  const best   = all.length ? Math.max(...all.map(r=>r.seconds)) : 0;
+  const todayBest = today.length ? Math.max(...today.map(r=>r.seconds)) : 0;
+
+  const titles = [
+    ['🔥','准备好了吗？','开始你今天的平板支撑训练吧！'],
+    ['💪','状态不错！','继续保持，你比昨天更强！'],
+    ['🚀','突破极限！','你的核心力量正在快速增长！'],
+    ['🏆','太棒了！','坚持就是胜利，你做到了！'],
+  ];
+
+  let msg;
+  if (!all.length) {
+    msg = titles[0];
+  } else if (todayBest >= best && today.length > 0) {
+    msg = ['🌟', '新纪录！', `今天达到 ${fmtTime(todayBest)}，历史最佳！`];
+  } else if (today.length === 0) {
+    msg = ['☀️', '新的一天！', `昨日最佳 ${fmtTime(best)}，今天超越它！`];
+  } else {
+    msg = titles[Math.min(today.length, titles.length-1)];
+  }
+  document.getElementById('motivateTitle').textContent = msg[1];
+  document.getElementById('motivateDesc').textContent  = msg[2];
+  document.querySelector('.motivate .motivate-icon').textContent = msg[0];
+}
+
+// ═══════════════════════════════════════════════
+//  HISTORY PAGE
+// ═══════════════════════════════════════════════
+function filterHistory(type, el) {
+  currentFilter = type;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderHistory();
+}
+
+function renderHistory() {
+  let records = loadRecords();
+  if (currentFilter === 'done')    records = records.filter(r=>r.status==='done');
+  if (currentFilter === 'pending') records = records.filter(r=>r.status==='pending');
+  if (currentFilter === 'week') {
+    const cutoff = Date.now() - 7*24*3600*1000;
+    records = records.filter(r=>r.id >= cutoff);
+  }
+
+  const el = document.getElementById('historyList');
+  if (!records.length) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>暂无记录</p></div>`;
+    return;
+  }
+
+  // group by date
+  const groups = {};
+  records.forEach(r => { if (!groups[r.date]) groups[r.date]=[]; groups[r.date].push(r); });
+
+  el.innerHTML = Object.entries(groups).map(([date, recs]) => {
+    const best = Math.max(...recs.map(r=>r.seconds));
+    const total = recs.reduce((a,r)=>a+r.seconds,0);
+    const itemsHtml = recs.map(r=>`
+      <div class="session-item">
+        <div class="session-left">
+          <span class="session-icon">${r.status==='done'?'🏆':'💧'}</span>
+          <div class="session-info">
+            <div class="session-time">${fmtTime(r.seconds)}</div>
+            <div class="session-meta">${r.datetime}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="session-badge ${r.status}">${r.status==='done'?'✅':'⏳'}</span>
+          <button class="delete-btn" onclick="deleteRecord(${r.id})">🗑</button>
+        </div>
+      </div>`).join('');
+    return `<div class="day-group card">
+      <div class="day-header">
+        <span>${date} · ${recs.length}次</span>
+        <span class="day-total">最佳 ${fmtTime(best)} · 总计 ${fmtTime(total)}</span>
+      </div>
+      ${itemsHtml}
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  PROGRESS PAGE
+// ═══════════════════════════════════════════════
+function renderProgress() {
+  const records = loadRecords();
+  const done = records.filter(r=>r.status==='done');
+
+  const totalCount = records.length;
+  const globalBest = records.length ? Math.max(...records.map(r=>r.seconds)) : 0;
+
+  // unique days with any record
+  const allDates = [...new Set(records.map(r=>r.date))];
+  const doneDates = [...new Set(done.map(r=>r.date))].sort();
+
+  // streak (consecutive days ending today)
+  let streak = 0;
+  if (doneDates.length) {
+    const today = todayStr();
+    let d = new Date();
+    while (true) {
+      const s = d.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/\//g,'-');
+      if (doneDates.includes(s)) { streak++; d.setDate(d.getDate()-1); }
+      else break;
+    }
+  }
+
+  document.getElementById('pgTotal').textContent  = totalCount;
+  document.getElementById('pgBest').textContent   = fmtTime(globalBest);
+  document.getElementById('pgDays').textContent   = allDates.length;
+  document.getElementById('pgStreak').textContent = streak + '天';
+
+  // ── Bar Chart: last 14 days ──
+  const chartEl = document.getElementById('barChart');
+  const days14 = [];
+  for (let i=13; i>=0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/\//g,'-');
+    const dayRecs = records.filter(r=>r.date===ds);
+    const best = dayRecs.length ? Math.max(...dayRecs.map(r=>r.seconds)) : 0;
+    const label = `${d.getMonth()+1}/${d.getDate()}`;
+    days14.push({ds, best, label});
+  }
+
+  const maxVal = Math.max(...days14.map(d=>d.best), 1);
+  const isBestDay = ds => days14.filter(d=>d.best>0).every(d2=>d2.best<=days14.find(d3=>d3.ds===ds)?.best||0);
+
+  if (!records.length) {
+    chartEl.innerHTML = `<div class="empty-state" style="padding:20px;min-width:100%"><div class="icon">📊</div><p>完成训练后自动生成图表</p></div>`;
+  } else {
+    chartEl.innerHTML = days14.map(d => {
+      const h = d.best ? Math.max(Math.round((d.best/maxVal)*100), 6) : 4;
+      const isBest = d.best === maxVal && d.best > 0;
+      return `<div class="bar-col">
+        <div class="bar-val">${d.best ? d.best+'s' : ''}</div>
+        <div class="bar ${isBest?'best':''}" style="height:${h}px" title="${d.ds}: ${fmtTime(d.best)}"></div>
+        <div class="bar-date">${d.label}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Milestones ──
+  const milestones = [
+    { icon:'🌱', name:'迈出第一步',  desc:'完成第一次训练',          check: done.length >= 1 },
+    { icon:'💧', name:'坚持三天',    desc:'连续3天完成训练',          check: streak >= 3 },
+    { icon:'🔥', name:'一周挑战者',  desc:'连续7天完成训练',          check: streak >= 7 },
+    { icon:'⚡', name:'30秒达人',    desc:'单次坚持达到30秒',         check: globalBest >= 30 },
+    { icon:'🥉', name:'60秒铁人',    desc:'单次坚持达到1分钟',        check: globalBest >= 60 },
+    { icon:'🥈', name:'2分钟战士',   desc:'单次坚持达到2分钟',        check: globalBest >= 120 },
+    { icon:'🥇', name:'3分钟霸主',   desc:'单次坚持达到3分钟',        check: globalBest >= 180 },
+    { icon:'🏆', name:'5分钟传奇',   desc:'单次坚持达到5分钟',        check: globalBest >= 300 },
+    { icon:'👑', name:'连续两周',    desc:'连续14天完成训练',         check: streak >= 14 },
+    { icon:'🌟', name:'训练达人',    desc:'累计完成50次训练',          check: done.length >= 50 },
+  ];
+
+  document.getElementById('milestones').innerHTML = milestones.map(m=>`
+    <div class="milestone-item" style="opacity:${m.check?1:.45}">
+      <span class="milestone-icon">${m.icon}</span>
+      <div class="milestone-info">
+        <div class="milestone-name">${m.name}</div>
+        <div class="milestone-desc">${m.desc}</div>
+      </div>
+      <span class="milestone-check">${m.check?'✅':'🔒'}</span>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const idx = ['timer','history','progress'].indexOf(name);
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+
+  if (name==='history')  renderHistory();
+  if (name==='progress') renderProgress();
+}
+
+// ═══════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+function init() {
+  const now = new Date();
+  document.getElementById('headerDate').textContent =
+    now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+  refreshTodayStats();
+  refreshMotivate();
+}
+
+init();
+</script>
+</body>
+</html>
